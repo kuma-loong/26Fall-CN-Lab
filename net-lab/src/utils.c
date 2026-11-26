@@ -62,6 +62,24 @@ uint8_t ip_prefix_match(uint8_t *ipa, uint8_t *ipb) {
     return count;
 }
 
+static uint32_t checksum_sum(const uint8_t *data, size_t len) {
+    uint32_t sum = 0;
+    while (len >= 2) {
+        sum += ((uint16_t)data[0] << 8) | data[1];
+        data += 2;
+        len -= 2;
+    }
+    if (len)
+        sum += (uint16_t)data[0] << 8;
+    return sum;
+}
+
+static uint16_t checksum_finish(uint32_t sum) {
+    while (sum >> 16)
+        sum = (sum & UINT16_MAX) + (sum >> 16);
+    return swap16((uint16_t)~sum);
+}
+
 /**
  * @brief 计算16位校验和
  *
@@ -70,7 +88,7 @@ uint8_t ip_prefix_match(uint8_t *ipa, uint8_t *ipb) {
  * @return uint16_t 校验和
  */
 uint16_t checksum16(uint16_t *data, size_t len) {
-    // TO-DO
+    return checksum_finish(checksum_sum((const uint8_t *)data, len));
 }
 
 #pragma pack(1)
@@ -93,5 +111,12 @@ typedef struct peso_hdr {
  * @return uint16_t 计算得到的16位校验和
  */
 uint16_t transport_checksum(uint8_t protocol, buf_t *buf, uint8_t *src_ip, uint8_t *dst_ip) {
-    // TO-DO
+    peso_hdr_t header = {
+        .protocol = protocol,
+        .total_len16 = swap16((uint16_t)buf->len),
+    };
+    memcpy(header.src_ip, src_ip, NET_IP_LEN);
+    memcpy(header.dst_ip, dst_ip, NET_IP_LEN);
+    return checksum_finish(checksum_sum((const uint8_t *)&header, sizeof(header)) +
+                           checksum_sum(buf->data, buf->len));
 }

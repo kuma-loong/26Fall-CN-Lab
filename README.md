@@ -5,9 +5,13 @@
 | 实验 | 内容 | 状态 |
 | --- | --- | --- |
 | Lab 2 | 以太网帧收发、首部处理、最小帧填充 | 完成 |
-| Lab 3 | ARP 请求/响应、地址缓存、待发送报文缓存 | 完成 |
+| Lab 3 | ARP 请求、响应与待发报文缓存 | 完成 |
+| Lab 5 | IPv4 收发、校验和、发送分片 | 完成 |
+| Lab 6 | ICMP 回显、协议与端口不可达 | 完成 |
+| Lab 7 | UDP 收发、校验和与在线回显 | 完成 |
+| Lab 9 | TCP 连接与回显、HTTP 静态资源与 404 响应 | 完成 |
 
-代码在 [`net-lab/src/`](net-lab/src/)，基于[课程框架](https://git.cs-lab.top/cslab/net-lab.git)；其余协议保留初始实现。课程测试及输入数据保持原样，另提供逐字节 pcap 核对工具。
+协议实现位于 [`net-lab/src/`](net-lab/src/)，HTTP 服务位于 [`net-lab/app/web_server.c`](net-lab/app/web_server.c)。课程组件测试使用固定输入。
 
 ## 实验环境
 
@@ -28,15 +32,15 @@ docker compose exec lab bash
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --target eth_in eth_out arp_test -j2
-ctest --test-dir build -R '^(eth_in|eth_out|arp_test)$' --output-on-failure
-python3 tools/verify_pcaps.py
+cmake --build build -j2
+ctest --test-dir build --output-on-failure
+python3 tools/verify_pcaps.py eth_in eth_out arp_test ip_test icmp_test udp_test
 ```
 
-三项组件测试及报文字节核对均通过。后续在线实验需将非 `TEST` 分支 IP 设为 `192.168.254.2`，并在容器内运行 `setup-net-lab`。
+在线测试时在容器内运行 `setup-net-lab`，随后从 `veth1` 的地址访问协议栈 `192.168.254.2`。UDP 和 TCP 回显端口为 `60000`，HTTP 端口为 `80`。
 
 ## 材料与提交
 
 - [离线指导书](comp-network-guide/index.html) / [全量目录](comp-network-guide/mirror-catalog.html)，更新工具为 [`tools/mirror_network_guide.py`](tools/mirror_network_guide.py)。
 - 协议代码提交后，在仓库根目录执行 `python3 tools/export_lab_patch.py`，生成相对课程初始版本的 `private/submissions/commit.patch`。
-- 报告按课程统一模板填写，目前覆盖 Lab 2、3；最终在 Lab 9 后统一提交。报告、截图、日志、模板和提交包均保存在被 Git 忽略的 `private/`，不上传 GitHub。
+- 报告覆盖七项协议，报告、截图、日志、抓包与提交补丁保存在 Git 忽略的 `private/`。

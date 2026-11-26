@@ -7,6 +7,7 @@ import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LAB_PATHS = ('net-lab/src', 'net-lab/include', 'net-lab/app')
 
 
 def git(*args):
@@ -18,10 +19,10 @@ def main():
     parser.add_argument('--output', type=Path,
                         default=ROOT / 'private/submissions/commit.patch')
     args = parser.parse_args()
-    if git('diff', 'HEAD', '--', 'net-lab/src'):
+    if git('status', '--porcelain', '--untracked-files=all', '--', *LAB_PATHS):
         parser.error('Commit protocol source changes before exporting the patch.')
     patch = git('diff', '--binary', '--full-index', '--relative=net-lab',
-                'refs/tags/course/net-lab-base', 'HEAD', '--', 'net-lab/src')
+                'refs/tags/course/net-lab-base', 'HEAD', '--', *LAB_PATHS)
     if not patch:
         parser.error('No protocol changes relative to course/net-lab-base.')
     args.output.parent.mkdir(parents=True, exist_ok=True)

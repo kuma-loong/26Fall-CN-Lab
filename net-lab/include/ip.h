@@ -3,6 +3,8 @@
 
 #include "net.h"
 
+#include <stddef.h>
+
 #pragma pack(1)
 typedef struct ip_hdr {
     uint8_t hdr_len : 4;         // 首部长, 4字节为单位
@@ -23,6 +25,12 @@ typedef struct ip_hdr {
 #define IP_HDR_OFFSET_PER_BYTE 8    // ip分片偏移长度单位
 #define IP_VERSION_4 4              // ipv4
 #define IP_MORE_FRAGMENT (1 << 13)  // ip分片mf位
+// ip_in 移除首部后，src_ip 仍指向原首部中的源地址。
+static inline void ip_restore_header(buf_t *buf, const uint8_t *src_ip) {
+    const ip_hdr_t *header = (const ip_hdr_t *)(src_ip - offsetof(ip_hdr_t, src_ip));
+    buf_add_header(buf, header->hdr_len * IP_HDR_LEN_PER_BYTE);
+}
+
 void ip_in(buf_t *buf, uint8_t *src_mac);
 void ip_out(buf_t *buf, uint8_t *ip, net_protocol_t protocol);
 void ip_init();
