@@ -3,6 +3,27 @@
 #include "ip.h"
 #include "net.h"
 
+static icmp_echo_reply_handler_t echo_reply_handler;
+
+void icmp_set_echo_reply_handler(icmp_echo_reply_handler_t handler) {
+    echo_reply_handler = handler;
+}
+
+void icmp_echo_request(uint8_t *ip, uint16_t id, uint16_t seq) {
+    const size_t payload_len = 32;
+    buf_init(&txbuf, sizeof(icmp_hdr_t) + payload_len);
+    icmp_hdr_t *header = (icmp_hdr_t *)txbuf.data;
+    *header = (icmp_hdr_t){
+        .type = ICMP_TYPE_ECHO_REQUEST,
+        .id16 = swap16(id),
+        .seq16 = swap16(seq),
+    };
+    for (size_t offset = 0; offset < payload_len; offset++)
+        txbuf.data[sizeof(*header) + offset] = (uint8_t)offset;
+    header->checksum16 = checksum16((uint16_t *)txbuf.data, txbuf.len);
+    ip_out(&txbuf, ip, NET_PROTOCOL_ICMP);
+}
+
 /**
  * @brief 发送icmp响应
  *
@@ -30,9 +51,13 @@ void icmp_in(buf_t *buf, uint8_t *src_ip) {
     if (buf->len < sizeof(icmp_hdr_t))
         return;
     const icmp_hdr_t *header = (const icmp_hdr_t *)buf->data;
-    if (header->type == ICMP_TYPE_ECHO_REQUEST && header->code == 0 &&
-        checksum16((uint16_t *)buf->data, buf->len) == 0)
+    if (header->code != 0 || checksum16((uint16_t *)buf->data, buf->len) != 0)
+        return;
+
+    if (header->type == ICMP_TYPE_ECHO_REQUEST)
         icmp_resp(buf, src_ip);
+    else if (header->type == ICMP_TYPE_ECHO_REPLY && echo_reply_handler)
+        echo_reply_handler(src_ip, swap16(header->id16), swap16(header->seq16), buf->len);
 }
 
 /**

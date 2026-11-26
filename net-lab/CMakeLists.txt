@@ -41,6 +41,10 @@ add_executable(web_server
 target_link_libraries(web_server ${PCAP})
 target_compile_definitions(web_server PUBLIC HTTP_RESOURCE_DIR="${HTTP_RESOURCE_DIR}" ICMP TCP)
 
+add_executable(lab_ping ${DIR_SRCS} ./app/ping.c)
+target_link_libraries(lab_ping ${PCAP})
+target_compile_definitions(lab_ping PRIVATE ICMP)
+
 set(TEST_FIX_SOURCE 
     testing/faker/driver.c 
     testing/global.c

@@ -23,7 +23,15 @@ typedef enum icmp_code {
     ICMP_CODE_PROTOCOL_UNREACH = 2,  // 协议不可达
     ICMP_CODE_PORT_UNREACH = 3       // 端口不可达
 } icmp_code_t;
+typedef void (*icmp_echo_reply_handler_t)(const uint8_t *src_ip, uint16_t id, uint16_t seq, size_t len);
+
+void icmp_echo_request(uint8_t *ip, uint16_t id, uint16_t seq);
+void icmp_set_echo_reply_handler(icmp_echo_reply_handler_t handler);
 void icmp_in(buf_t *buf, uint8_t *src_ip);
 void icmp_unreachable(buf_t *recv_buf, uint8_t *src_ip, icmp_code_t code);
+typedef void (*icmp_echo_reply_handler_t)(const uint8_t *src_ip, uint16_t id, uint16_t seq, size_t len);
+
+void icmp_echo_request(uint8_t *ip, uint16_t id, uint16_t seq);
+void icmp_set_echo_reply_handler(icmp_echo_reply_handler_t handler);
 void icmp_init();
 #endif
