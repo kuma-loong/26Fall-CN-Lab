@@ -5,6 +5,7 @@
 #include "ethernet.h"
 #include "icmp.h"
 #include "ip.h"
+#include "ip_reassembly.h"
 #include "tcp.h"
 #include "udp.h"
 
@@ -87,5 +88,6 @@ int net_in(buf_t *buf, uint16_t protocol, uint8_t *src) {
  *
  */
 void net_poll() {
+    ip_reassembly_poll();
     ethernet_poll();
 }

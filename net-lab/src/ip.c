@@ -3,6 +3,7 @@
 #include "arp.h"
 #include "ethernet.h"
 #include "icmp.h"
+#include "ip_reassembly.h"
 #include "net.h"
 
 /**
@@ -26,10 +27,14 @@ void ip_in(buf_t *buf, uint8_t *src_mac) {
     if (checksum16((uint16_t *)buf->data, header_len) != 0)
         return;
 
-    if (swap16(header->flags_fragment16) & (IP_MORE_FRAGMENT | (IP_MORE_FRAGMENT - 1)))
-        return;
-
     buf_remove_padding(buf, buf->len - total_len);
+    if (swap16(header->flags_fragment16) & (IP_MORE_FRAGMENT | (IP_MORE_FRAGMENT - 1))) {
+        buf = ip_reassembly_push(buf, header_len);
+        if (!buf)
+            return;
+        header = (ip_hdr_t *)buf->data;
+        header_len = header->hdr_len * IP_HDR_LEN_PER_BYTE;
+    }
     buf_remove_header(buf, header_len);
     if (net_in(buf, header->protocol, header->src_ip) < 0) {
         buf_add_header(buf, header_len);
@@ -112,5 +117,6 @@ void ip_out(buf_t *buf, uint8_t *ip, net_protocol_t protocol) {
  *
  */
 void ip_init() {
+    ip_reassembly_reset();
     net_add_protocol(NET_PROTOCOL_IP, ip_in);
 }

@@ -45,6 +45,7 @@ set(TEST_FIX_SOURCE
     testing/faker/driver.c 
     testing/global.c
     src/net.c
+    src/ip_reassembly.c
     src/buf.c
     src/map.c
     src/tcp.c
