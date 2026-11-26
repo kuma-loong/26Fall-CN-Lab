@@ -1,4 +1,5 @@
 #include "tcp.h"
+#include "monitor.h"
 
 #include "icmp.h"
 #include "ip.h"
@@ -97,6 +98,9 @@ static inline tcp_conn_t *tcp_get_connection(uint8_t remote_ip[NET_IP_LEN], uint
  */
 static inline void tcp_close_connection(uint8_t remote_ip[NET_IP_LEN], uint16_t remote_port, uint16_t host_port) {
     tcp_key_t key = generate_tcp_key(remote_ip, remote_port, host_port);
+    tcp_conn_t *connection = map_get(&tcp_conn_table, &key);
+    if (connection && (connection->state == TCP_STATE_ESTABLISHED || connection->state == TCP_STATE_LAST_ACK))
+        monitor_event("TCP", "closed", "");
     map_delete(&tcp_conn_table, &key);
 }
 
@@ -129,6 +133,7 @@ void tcp_out(tcp_conn_t *tcp_conn, buf_t *buf, uint16_t src_port, uint8_t *dst_i
         .win = swap16(TCP_MAX_WINDOW_SIZE),
     };
     header->checksum16 = transport_checksum(NET_PROTOCOL_TCP, buf, net_if_ip, dst_ip);
+    monitor_event("TCP", "tx", "");
     ip_out(buf, dst_ip, NET_PROTOCOL_TCP);
 }
 
@@ -145,8 +150,11 @@ void tcp_in(buf_t *buf, uint8_t *src_ip) {
     const tcp_hdr_t *header = (const tcp_hdr_t *)buf->data;
     size_t header_len = (header->doff >> 4) * 4;
     if (header_len < sizeof(*header) || header_len > buf->len ||
-        transport_checksum(NET_PROTOCOL_TCP, buf, src_ip, net_if_ip) != 0)
+        transport_checksum(NET_PROTOCOL_TCP, buf, src_ip, net_if_ip) != 0) {
+        monitor_event("TCP", "error", "header or checksum");
         return;
+    }
+    monitor_event("TCP", "rx", "");
 
     uint16_t remote_port = swap16(header->src_port16);
     uint16_t host_port = swap16(header->dst_port16);
@@ -160,6 +168,7 @@ void tcp_in(buf_t *buf, uint8_t *src_ip) {
     tcp_handler_t *handler = map_get(&tcp_handler_table, &host_port);
     if (!handler) {
         if (payload_len || TCP_FLG_ISSET(recv_flags, TCP_FLG_SYN)) {
+            monitor_event("TCP", "error", "port unreachable");
             ip_restore_header(buf, src_ip);
             icmp_unreachable(buf, src_ip, ICMP_CODE_PORT_UNREACH);
         }
@@ -185,6 +194,7 @@ void tcp_in(buf_t *buf, uint8_t *src_ip) {
             if (!TCP_FLG_ISSET(recv_flags, TCP_FLG_ACK) || remote_seq != tcp_conn->ack)
                 return;
             tcp_conn->state = TCP_STATE_ESTABLISHED;
+            monitor_event("TCP", "opened", "");
             /* fall through */
         case TCP_STATE_ESTABLISHED:
             if (remote_seq != tcp_conn->ack) {
@@ -205,6 +215,7 @@ void tcp_in(buf_t *buf, uint8_t *src_ip) {
             }
             if (TCP_FLG_ISSET(recv_flags, TCP_FLG_FIN)) {
                 tcp_conn->state = TCP_STATE_LAST_ACK;
+                monitor_event("TCP", "closing", "FIN");
                 send_flags = TCP_FLG_FIN | TCP_FLG_ACK;
             }
             break;
@@ -286,7 +297,7 @@ static _Thread_local uint16_t close_port;
 static void close_port_fn(void *key, void *value, time_t *timestamp) {
     tcp_key_t *tcp_key = key;
     if (tcp_key->host_port == close_port) {
-        map_delete(&tcp_conn_table, key);
+        tcp_close_connection(tcp_key->remote_ip, tcp_key->remote_port, tcp_key->host_port);
     }
 }
 /**

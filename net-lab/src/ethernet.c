@@ -1,4 +1,5 @@
 #include "ethernet.h"
+#include "monitor.h"
 
 #include "arp.h"
 #include "driver.h"
@@ -10,8 +11,11 @@
  * @param buf 要处理的数据包
  */
 void ethernet_in(buf_t *buf) {
-    if (buf->len < sizeof(ether_hdr_t))
+    if (buf->len < sizeof(ether_hdr_t)) {
+        monitor_event("Eth", "error", "truncated header");
         return;
+    }
+    monitor_event("Eth", "rx", "");
 
     ether_hdr_t hdr;
     memcpy(&hdr, buf->data, sizeof(hdr));
@@ -34,7 +38,10 @@ void ethernet_out(buf_t *buf, const uint8_t *mac, net_protocol_t protocol) {
     memcpy(hdr->dst, mac, NET_MAC_LEN);
     memcpy(hdr->src, net_if_mac, NET_MAC_LEN);
     hdr->protocol16 = swap16(protocol);
-    driver_send(buf);
+    if (driver_send(buf) < 0)
+        monitor_event("Eth", "error", "driver send failed");
+    else
+        monitor_event("Eth", "tx", "");
 }
 /**
  * @brief 初始化以太网协议

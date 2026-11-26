@@ -1,4 +1,5 @@
 #include "icmp.h"
+#include "monitor.h"
 
 #include "ip.h"
 #include "net.h"
@@ -17,6 +18,7 @@ static void icmp_resp(buf_t *req_buf, uint8_t *src_ip) {
     header->type = ICMP_TYPE_ECHO_REPLY;
     header->checksum16 = 0;
     header->checksum16 = checksum16((uint16_t *)txbuf.data, txbuf.len);
+    monitor_event("ICMP", "tx", "echo reply");
     ip_out(&txbuf, src_ip, NET_PROTOCOL_ICMP);
 }
 
@@ -30,8 +32,12 @@ void icmp_in(buf_t *buf, uint8_t *src_ip) {
     if (buf->len < sizeof(icmp_hdr_t))
         return;
     const icmp_hdr_t *header = (const icmp_hdr_t *)buf->data;
-    if (header->type == ICMP_TYPE_ECHO_REQUEST && header->code == 0 &&
-        checksum16((uint16_t *)buf->data, buf->len) == 0)
+    if (checksum16((uint16_t *)buf->data, buf->len) != 0) {
+        monitor_event("ICMP", "error", "checksum");
+        return;
+    }
+    monitor_event("ICMP", "rx", "");
+    if (header->type == ICMP_TYPE_ECHO_REQUEST && header->code == 0)
         icmp_resp(buf, src_ip);
 }
 
@@ -55,6 +61,7 @@ void icmp_unreachable(buf_t *recv_buf, uint8_t *src_ip, icmp_code_t code) {
     *header = (icmp_hdr_t){.type = ICMP_TYPE_UNREACH, .code = code};
     memcpy(txbuf.data + sizeof(*header), recv_buf->data, quote_len);
     header->checksum16 = checksum16((uint16_t *)txbuf.data, txbuf.len);
+    monitor_event("ICMP", "tx", "destination unreachable");
     ip_out(&txbuf, src_ip, NET_PROTOCOL_ICMP);
 }
 

@@ -25,21 +25,21 @@ add_executable(udp_server
     ./app/udp_server.c
 )
 target_link_libraries(udp_server ${PCAP})
-target_compile_definitions(udp_server PRIVATE ICMP UDP)
+target_compile_definitions(udp_server PRIVATE ICMP UDP STACK_MONITOR)
 
 add_executable(tcp_server
     ${DIR_SRCS}
     ./app/tcp_server.c
 )
 target_link_libraries(tcp_server ${PCAP})
-target_compile_definitions(tcp_server PRIVATE ICMP TCP)
+target_compile_definitions(tcp_server PRIVATE ICMP TCP STACK_MONITOR)
 
 add_executable(web_server
     ${DIR_SRCS}
     ./app/web_server.c
 )
 target_link_libraries(web_server ${PCAP})
-target_compile_definitions(web_server PUBLIC HTTP_RESOURCE_DIR="${HTTP_RESOURCE_DIR}" ICMP TCP)
+target_compile_definitions(web_server PUBLIC HTTP_RESOURCE_DIR="${HTTP_RESOURCE_DIR}" ICMP TCP STACK_MONITOR)
 
 set(TEST_FIX_SOURCE 
     testing/faker/driver.c 

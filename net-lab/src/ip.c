@@ -1,4 +1,5 @@
 #include "ip.h"
+#include "monitor.h"
 
 #include "arp.h"
 #include "ethernet.h"
@@ -23,8 +24,11 @@ void ip_in(buf_t *buf, uint8_t *src_mac) {
         memcmp(header->dst_ip, net_if_ip, NET_IP_LEN))
         return;
 
-    if (checksum16((uint16_t *)buf->data, header_len) != 0)
+    if (checksum16((uint16_t *)buf->data, header_len) != 0) {
+        monitor_event("IPv4", "error", "header checksum");
         return;
+    }
+    monitor_event("IPv4", "rx", "");
 
     if (swap16(header->flags_fragment16) & (IP_MORE_FRAGMENT | (IP_MORE_FRAGMENT - 1)))
         return;
@@ -32,6 +36,7 @@ void ip_in(buf_t *buf, uint8_t *src_mac) {
     buf_remove_padding(buf, buf->len - total_len);
     buf_remove_header(buf, header_len);
     if (net_in(buf, header->protocol, header->src_ip) < 0) {
+        monitor_event("IPv4", "error", "protocol unreachable");
         buf_add_header(buf, header_len);
         icmp_unreachable(buf, header->src_ip, ICMP_CODE_PROTOCOL_UNREACH);
     }
@@ -64,6 +69,7 @@ void ip_fragment_out(buf_t *buf, uint8_t *ip, net_protocol_t protocol, int id, u
     memcpy(header->src_ip, net_if_ip, NET_IP_LEN);
     memcpy(header->dst_ip, ip, NET_IP_LEN);
     header->hdr_checksum16 = checksum16((uint16_t *)buf->data, sizeof(*header));
+    monitor_event("IPv4", "tx", mf || offset ? "fragment" : "");
     arp_out(buf, ip);
 }
 

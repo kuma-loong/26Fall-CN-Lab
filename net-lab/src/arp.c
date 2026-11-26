@@ -1,4 +1,5 @@
 #include "arp.h"
+#include "monitor.h"
 
 #include "ethernet.h"
 #include "ip.h"
@@ -111,6 +112,7 @@ void arp_req(uint8_t *target_ip) {
     *pkt = arp_init_pkt;
     pkt->opcode16 = swap16(ARP_REQUEST);
     memcpy(pkt->target_ip, target_ip, NET_IP_LEN);
+    monitor_event("ARP", "tx", "request");
     ethernet_out(&txbuf, ether_broadcast_mac, NET_PROTOCOL_ARP);
 }
 
@@ -127,6 +129,7 @@ void arp_resp(uint8_t *target_ip, uint8_t *target_mac) {
     pkt->opcode16 = swap16(ARP_REPLY);
     memcpy(pkt->target_ip, target_ip, NET_IP_LEN);
     memcpy(pkt->target_mac, target_mac, NET_MAC_LEN);
+    monitor_event("ARP", "tx", "reply");
     ethernet_out(&txbuf, target_mac, NET_PROTOCOL_ARP);
 }
 
@@ -148,6 +151,7 @@ void arp_in(buf_t *buf, uint8_t *src_mac) {
         (opcode != ARP_REQUEST && opcode != ARP_REPLY))
         return;
 
+    monitor_event("ARP", "rx", opcode == ARP_REQUEST ? "request" : "reply");
     map_set(&arp_table, pkt->sender_ip, pkt->sender_mac);
     arp_pending_t *pending = map_get(&arp_buf, pkt->sender_ip);
     if (pending) {

@@ -1,4 +1,5 @@
 #include "net.h"
+#include "monitor.h"
 
 #include "arp.h"
 #include "driver.h"
@@ -40,6 +41,7 @@ int net_init() {
     map_init(&net_table, sizeof(uint16_t), sizeof(net_handler_t), 0, 0, NULL, NULL);
     if (driver_open() == -1)
         return -1;
+    monitor_open();
     ethernet_init();
     arp_init();
     ip_init();

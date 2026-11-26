@@ -1,4 +1,5 @@
 #include "udp.h"
+#include "monitor.h"
 
 #include "icmp.h"
 #include "ip.h"
@@ -26,13 +27,17 @@ void udp_in(buf_t *buf, uint8_t *src_ip) {
     size_t padding = buf->len - len;
     buf_remove_padding(buf, padding);
     if (header->checksum16 &&
-        transport_checksum(NET_PROTOCOL_UDP, buf, src_ip, net_if_ip) != 0)
+        transport_checksum(NET_PROTOCOL_UDP, buf, src_ip, net_if_ip) != 0) {
+        monitor_event("UDP", "error", "checksum");
         return;
+    }
+    monitor_event("UDP", "rx", "");
 
     uint16_t src_port = swap16(header->src_port16);
     uint16_t dst_port = swap16(header->dst_port16);
     udp_handler_t *handler = map_get(&udp_table, &dst_port);
     if (!handler) {
+        monitor_event("UDP", "error", "port unreachable");
         buf->len += padding;
         ip_restore_header(buf, src_ip);
         icmp_unreachable(buf, src_ip, ICMP_CODE_PORT_UNREACH);
@@ -63,6 +68,7 @@ void udp_out(buf_t *buf, uint16_t src_port, uint8_t *dst_ip, uint16_t dst_port) 
     header->checksum16 = transport_checksum(NET_PROTOCOL_UDP, buf, net_if_ip, dst_ip);
     if (header->checksum16 == 0)
         header->checksum16 = UINT16_MAX;
+    monitor_event("UDP", "tx", "");
     ip_out(buf, dst_ip, NET_PROTOCOL_UDP);
 }
 
